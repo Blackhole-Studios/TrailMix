@@ -208,7 +208,7 @@ fun TrailMixApp() {
                 }
 
                 TrailMixScreen.SEARCH -> {
-                    SearchScreen()
+                    SearchScreen(libraryManager = libraryManager)
                 }
 
                 TrailMixScreen.HOME -> {

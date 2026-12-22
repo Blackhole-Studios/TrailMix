@@ -296,7 +296,7 @@ fun LibraryScreen(
 /** A playlist being created ([existing] null) or edited. */
 private data class PlaylistEdit(val existing: PlaylistWithSongs?)
 
-private fun PlaylistWithSongs.asGroup() = SongGroup(
+internal fun PlaylistWithSongs.asGroup() = SongGroup(
     key = playlist.id.toString(),
     name = playlist.name,
     subtitle = "${songs.size} song${if (songs.size == 1) "" else "s"}",
@@ -401,7 +401,7 @@ private fun ColumnScope.PlaylistEditContent(
 
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-private fun LibrarySongRow(
+internal fun LibrarySongRow(
     song: Song,
     onPlay: () -> Unit
 ) {
@@ -534,7 +534,7 @@ internal fun GroupRow(
 
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-private fun GroupDetail(
+internal fun GroupDetail(
     group: SongGroup,
     circular: Boolean,
     onBack: () -> Unit,
@@ -619,7 +619,7 @@ private fun GroupDetail(
 /** Artwork for an album/artist/playlist: its first song's art, or a playlist tile when empty. */
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-private fun GroupArt(
+internal fun GroupArt(
     song: Song?,
     size: Dp,
     cornerRadius: Dp

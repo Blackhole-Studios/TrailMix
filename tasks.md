@@ -371,6 +371,20 @@ decision.
     with artwork and count. The user confirmed opening, editing and
     deleting playlists work on the device.
 
+### Step 7h. Search (user request) [x]
+
+-   [x] Search tab: pill search box (keyboard opens on first visit,
+    clear button), live results as you type. Every word must match,
+    case-insensitive, across title / artist / album, album name + artist,
+    artist name, and playlist name.
+-   [x] Results grouped as Songs (first 5, "See all N songs" expands),
+    Artists, Albums, Playlists. A song plays (random-next from the whole
+    library); an artist / album / playlist opens the same detail page as
+    the Library, where songs shuffle within that group. Back returns to
+    the results with the query kept.
+-   [x] On the phone: typing "tame" returned 23 matching songs with
+    artwork; the user confirmed the rest of search works on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation
