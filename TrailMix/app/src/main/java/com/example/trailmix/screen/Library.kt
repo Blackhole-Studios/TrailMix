@@ -12,6 +12,18 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
+import com.example.trailmix.data.PlaylistWithSongs
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,19 +66,38 @@ fun LibraryScreen(
         mutableStateOf<String?>(null)
     }
 
+    var playlists by remember {
+        mutableStateOf<List<PlaylistWithSongs>>(emptyList())
+    }
+
+    var openPlaylistId by remember(tab) {
+        mutableStateOf<Long?>(null)
+    }
+
+    var playlistEdit by remember {
+        mutableStateOf<PlaylistEdit?>(null)
+    }
+
+    val scope = rememberCoroutineScope()
+
     LaunchedEffect(Unit) {
         songs = libraryManager
             .getLibrary()
             .filter { it.show }
+        playlists = libraryManager.getPlaylists()
         loading = false
     }
 
     val groups = remember(songs, tab) { groupSongs(songs, tab) }
     val openGroup = groups.firstOrNull { it.name == openGroupName }
+    val openPlaylist = playlists.firstOrNull { it.playlist.id == openPlaylistId }
 
-    BackHandler(enabled = openGroup != null) {
+    BackHandler(enabled = openGroup != null || openPlaylist != null) {
         openGroupName = null
+        openPlaylistId = null
     }
+
+    Box(modifier = Modifier.fillMaxSize()) {
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -82,7 +113,44 @@ fun LibraryScreen(
             return@Column
         }
 
-        ScreenTitle(title = "Library")
+        if (openPlaylist != null) {
+            GroupDetail(
+                group = openPlaylist.asGroup(),
+                circular = false,
+                onBack = { openPlaylistId = null },
+                onPlay = { song -> playback.play(song, openPlaylist.songs) },
+                emptyText = "This playlist is empty. Tap the pencil to add songs.",
+                actions = {
+                    IconButton(onClick = { playlistEdit = PlaylistEdit(openPlaylist) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Edit playlist"
+                        )
+                    }
+                }
+            )
+            return@Column
+        }
+
+        ScreenTitle(
+            title = "Library",
+            trailing = if (tab == CollectionTab.PLAYLISTS && songs.isNotEmpty()) {
+                {
+                    FilledIconButton(
+                        onClick = { playlistEdit = PlaylistEdit(existing = null) },
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "New playlist"
+                        )
+                    }
+                }
+            } else {
+                null
+            }
+        )
 
         CollectionPills(
             selected = tab,
@@ -157,9 +225,179 @@ fun LibraryScreen(
                     }
                 }
             }
+
+            CollectionTab.PLAYLISTS -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 16.dp)
+                ) {
+                    if (playlists.isEmpty()) {
+                        item {
+                            Text(
+                                text = "No playlists yet. Tap + to make one.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    horizontal = 20.dp,
+                                    vertical = 6.dp
+                                )
+                            )
+                        }
+                    }
+
+                    items(
+                        items = playlists,
+                        key = { it.playlist.id }
+                    ) { playlist ->
+                        GroupRow(
+                            group = playlist.asGroup(),
+                            circular = false,
+                            onClick = { openPlaylistId = playlist.playlist.id }
+                        )
+                    }
+                }
+            }
         }
     }
+
+    ModalOverlay(
+        value = playlistEdit,
+        onDismiss = { playlistEdit = null }
+    ) { edit ->
+        PlaylistEditContent(
+            edit = edit,
+            librarySongs = songs,
+            onCancel = { playlistEdit = null },
+            onSave = { name, uris ->
+                playlistEdit = null
+                scope.launch {
+                    val id = libraryManager.savePlaylist(
+                        edit.existing?.playlist?.id, name, uris
+                    )
+                    playlists = libraryManager.getPlaylists()
+                    // Land on the new playlist after creating it.
+                    if (edit.existing == null) openPlaylistId = id
+                }
+            },
+            onDelete = {
+                playlistEdit = null
+                openPlaylistId = null
+                scope.launch {
+                    edit.existing?.let { libraryManager.deletePlaylist(it.playlist.id) }
+                    playlists = libraryManager.getPlaylists()
+                }
+            }
+        )
+    }
+
+    }
 }
+
+/** A playlist being created ([existing] null) or edited. */
+private data class PlaylistEdit(val existing: PlaylistWithSongs?)
+
+private fun PlaylistWithSongs.asGroup() = SongGroup(
+    key = playlist.id.toString(),
+    name = playlist.name,
+    subtitle = "${songs.size} song${if (songs.size == 1) "" else "s"}",
+    songs = songs
+)
+
+@RequiresApi(Build.VERSION_CODES.Q)
+@Composable
+private fun ColumnScope.PlaylistEditContent(
+    edit: PlaylistEdit,
+    librarySongs: List<Song>,
+    onCancel: () -> Unit,
+    onSave: (name: String, songUris: List<String>) -> Unit,
+    onDelete: () -> Unit
+) {
+    val creating = edit.existing == null
+
+    var name by remember(edit) {
+        mutableStateOf(edit.existing?.playlist?.name ?: "")
+    }
+
+    // Insertion-ordered: existing songs keep their order, new picks append.
+    var chosen by remember(edit) {
+        mutableStateOf(edit.existing?.songs?.map { it.uri }?.toSet() ?: emptySet())
+    }
+
+    var confirmDelete by remember(edit) {
+        mutableStateOf(false)
+    }
+
+    // Songs already in the playlist first (in playlist order), then the rest.
+    val ordered = remember(edit) {
+        val inPlaylist = edit.existing?.songs.orEmpty()
+        val inUris = inPlaylist.map { it.uri }.toSet()
+        inPlaylist + librarySongs
+            .filter { it.uri !in inUris }
+            .sortedBy { it.title.lowercase() }
+    }
+
+    ModalEyebrow(if (creating) "New playlist" else "Edit playlist")
+
+    EditField(
+        label = "Playlist name",
+        value = name,
+        onValueChange = { name = it },
+        modifier = Modifier.padding(top = 12.dp)
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Songs",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${chosen.size} selected",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+
+    SongPicker(
+        songs = ordered,
+        chosen = chosen,
+        onToggle = { uri ->
+            chosen = if (uri in chosen) chosen - uri else chosen + uri
+        },
+        subtitleOf = ::displayArtist
+    )
+
+    ModalActions(
+        confirmLabel = if (creating) "Create" else "Save",
+        confirmEnabled = name.isNotBlank(),
+        onCancel = onCancel,
+        onConfirm = { onSave(name.trim(), chosen.toList()) },
+        leading = if (creating) null else {
+            {
+                TextButton(
+                    onClick = {
+                        if (confirmDelete) onDelete() else confirmDelete = true
+                    },
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = if (confirmDelete) "Tap to confirm" else "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    )
+}
+
 
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
@@ -263,8 +501,8 @@ internal fun GroupRow(
             .padding(horizontal = 20.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SongThumbnail(
-            song = group.songs.first(),
+        GroupArt(
+            song = group.songs.firstOrNull(),
             size = 52.dp,
             cornerRadius = if (circular) 26.dp else 6.dp
         )
@@ -300,16 +538,24 @@ private fun GroupDetail(
     group: SongGroup,
     circular: Boolean,
     onBack: () -> Unit,
-    onPlay: (Song) -> Unit
+    onPlay: (Song) -> Unit,
+    emptyText: String? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
-    IconButton(
-        onClick = onBack,
-        modifier = Modifier.padding(start = 6.dp, top = 12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 6.dp, end = 6.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Back"
-        )
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back"
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        actions?.invoke(this)
     }
 
     LazyColumn(
@@ -323,8 +569,8 @@ private fun GroupDetail(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                SongThumbnail(
-                    song = group.songs.first(),
+                GroupArt(
+                    song = group.songs.firstOrNull(),
                     size = 168.dp,
                     cornerRadius = if (circular) 84.dp else 12.dp
                 )
@@ -344,6 +590,20 @@ private fun GroupDetail(
             }
         }
 
+        if (group.songs.isEmpty() && emptyText != null) {
+            item {
+                Text(
+                    text = emptyText,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 12.dp)
+                )
+            }
+        }
+
         items(
             items = group.songs,
             key = { it.uri }
@@ -353,5 +613,34 @@ private fun GroupDetail(
                 onPlay = { onPlay(song) }
             )
         }
+    }
+}
+
+/** Artwork for an album/artist/playlist: its first song's art, or a playlist tile when empty. */
+@RequiresApi(Build.VERSION_CODES.Q)
+@Composable
+private fun GroupArt(
+    song: Song?,
+    size: Dp,
+    cornerRadius: Dp
+) {
+    if (song != null) {
+        SongThumbnail(song = song, size = size, cornerRadius = cornerRadius)
+        return
+    }
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(size * 0.45f)
+        )
     }
 }

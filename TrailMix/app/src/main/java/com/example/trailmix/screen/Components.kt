@@ -1,5 +1,7 @@
 package com.example.trailmix.screen
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.animateColorAsState
@@ -10,14 +12,20 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -58,7 +67,8 @@ fun displayArtist(song: Song): String = artistOf(song) ?: "Not Specified"
 enum class CollectionTab(val label: String) {
     SONGS("Songs"),
     ALBUMS("Albums"),
-    ARTISTS("Artists")
+    ARTISTS("Artists"),
+    PLAYLISTS("Playlists")
 }
 
 /**
@@ -76,7 +86,7 @@ fun groupSongs(songs: List<Song>, tab: CollectionTab): List<SongGroup> {
     val keyOf: (Song) -> String? = when (tab) {
         CollectionTab.ALBUMS -> ::albumOf
         CollectionTab.ARTISTS -> ::artistOf
-        CollectionTab.SONGS -> return emptyList()
+        CollectionTab.SONGS, CollectionTab.PLAYLISTS -> return emptyList()
     }
 
     return songs
@@ -192,13 +202,17 @@ fun SectionHeader(
 fun CollectionPills(
     selected: CollectionTab,
     onSelect: (CollectionTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tabs: List<CollectionTab> = CollectionTab.entries
 ) {
     Row(
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CollectionTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             val isSelected = tab == selected
 
             val background by animateColorAsState(
@@ -221,7 +235,7 @@ fun CollectionPills(
                     .clip(CircleShape)
                     .background(background)
                     .clickable { onSelect(tab) }
-                    .padding(horizontal = 16.dp, vertical = 7.dp)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
             )
         }
     }
@@ -411,4 +425,119 @@ fun ModalEyebrow(text: String) {
         letterSpacing = 1.4.sp,
         color = MaterialTheme.colorScheme.primary
     )
+}
+
+// ---------- Song picker ----------
+
+/** Scrollable list of songs with round toggles, used in modal sheets. */
+@RequiresApi(Build.VERSION_CODES.Q)
+@Composable
+fun SongPicker(
+    songs: List<Song>,
+    chosen: Set<String>,
+    onToggle: (uri: String) -> Unit,
+    subtitleOf: (Song) -> String,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(max = 260.dp)
+    ) {
+        items(
+            items = songs,
+            key = { it.uri }
+        ) { song ->
+            val isChosen = song.uri in chosen
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle(song.uri) }
+                    .padding(vertical = 5.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SongThumbnail(
+                    song = song,
+                    size = 36.dp,
+                    cornerRadius = 5.dp
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp)
+                ) {
+                    Text(
+                        text = song.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitleOf(song),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                SelectToggle(
+                    checked = isChosen,
+                    onClick = { onToggle(song.uri) }
+                )
+            }
+        }
+    }
+}
+
+/** Cancel + confirm buttons at the bottom of a modal sheet. */
+@Composable
+fun ModalActions(
+    confirmLabel: String,
+    confirmEnabled: Boolean,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    leading: (@Composable RowScope.() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        TextButton(
+            onClick = onCancel,
+            shape = CircleShape
+        ) {
+            Text(
+                text = "Cancel",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Button(
+            onClick = onConfirm,
+            enabled = confirmEnabled,
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 22.dp),
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .height(38.dp)
+        ) {
+            Text(
+                text = confirmLabel,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
 }

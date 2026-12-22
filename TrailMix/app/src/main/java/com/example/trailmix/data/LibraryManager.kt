@@ -14,6 +14,9 @@ class LibraryManager(
     private val dao =
         database.songDao()
 
+    private val playlistDao =
+        database.playlistDao()
+
     private val scanner =
         MusicScanner(context)
 
@@ -139,5 +142,46 @@ class LibraryManager(
     }
     suspend fun updateSong(song: Song) {
         dao.update(song)
+    }
+
+    /**
+     * All playlists with their songs, in playlist order. Only songs that are
+     * in the library (show = true) are included.
+     */
+    suspend fun getPlaylists(): List<PlaylistWithSongs> {
+        val songsByUri = dao.getAll()
+            .filter { it.show }
+            .associateBy { it.uri }
+
+        val entries = playlistDao.getEntries().groupBy { it.playlistId }
+
+        return playlistDao.getPlaylists().map { playlist ->
+            PlaylistWithSongs(
+                playlist = playlist,
+                songs = entries[playlist.id].orEmpty()
+                    .sortedBy { it.position }
+                    .mapNotNull { songsByUri[it.songUri] }
+            )
+        }
+    }
+
+    /** Creates ([id] null) or updates a playlist; returns its id. */
+    suspend fun savePlaylist(id: Long?, name: String, songUris: List<String>): Long {
+        val playlistId = if (id == null) {
+            playlistDao.insertPlaylist(
+                Playlist(name = name, createdAt = System.currentTimeMillis())
+            )
+        } else {
+            val existing = playlistDao.getPlaylists().first { it.id == id }
+            playlistDao.updatePlaylist(existing.copy(name = name))
+            id
+        }
+
+        playlistDao.setSongs(playlistId, songUris)
+        return playlistId
+    }
+
+    suspend fun deletePlaylist(id: Long) {
+        playlistDao.deletePlaylist(id)
     }
 }

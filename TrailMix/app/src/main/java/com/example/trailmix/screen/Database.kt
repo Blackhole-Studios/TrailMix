@@ -161,7 +161,8 @@ fun DatabaseScreen(
 
             CollectionPills(
                 selected = tab,
-                onSelect = { tab = it }
+                onSelect = { tab = it },
+                tabs = listOf(CollectionTab.SONGS, CollectionTab.ALBUMS, CollectionTab.ARTISTS)
             )
 
             if (scanning) {
@@ -726,62 +727,16 @@ private fun ColumnScope.GroupEditContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 260.dp)
-    ) {
-        items(
-            items = ordered,
-            key = { it.uri }
-        ) { song ->
-            val isChosen = song.uri in chosen
-            val toggleSong = {
-                chosen = if (isChosen) chosen - song.uri else chosen + song.uri
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = toggleSong)
-                    .padding(vertical = 5.dp, horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SongThumbnail(
-                    song = song,
-                    size = 36.dp,
-                    cornerRadius = 5.dp
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 10.dp)
-                ) {
-                    Text(
-                        text = song.title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = keyFor(edit.tab, song)
-                            ?: if (isAlbum) "No album" else "No artist",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                SelectToggle(
-                    checked = isChosen,
-                    onClick = toggleSong
-                )
-            }
+    SongPicker(
+        songs = ordered,
+        chosen = chosen,
+        onToggle = { uri ->
+            chosen = if (uri in chosen) chosen - uri else chosen + uri
+        },
+        subtitleOf = { song ->
+            keyFor(edit.tab, song) ?: if (isAlbum) "No album" else "No artist"
         }
-    }
+    )
 
     ModalActions(
         confirmLabel = if (creating) "Create" else "Save",
@@ -791,44 +746,3 @@ private fun ColumnScope.GroupEditContent(
     )
 }
 
-@Composable
-private fun ModalActions(
-    confirmLabel: String,
-    confirmEnabled: Boolean,
-    onCancel: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TextButton(
-            onClick = onCancel,
-            shape = CircleShape
-        ) {
-            Text(
-                text = "Cancel",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Button(
-            onClick = onConfirm,
-            enabled = confirmEnabled,
-            shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 22.dp),
-            modifier = Modifier
-                .padding(start = 6.dp)
-                .height(38.dp)
-        ) {
-            Text(
-                text = confirmLabel,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}

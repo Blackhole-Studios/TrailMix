@@ -349,6 +349,28 @@ decision.
     artwork, title, artist and seek bar; next, previous and pause work
     with the app closed (via notification and media keys).
 
+### Step 7g. Playlists (user request) [x]
+
+-   [x] New Room tables `playlists` (id, name, createdAt) and
+    `playlist_songs` (playlistId, songUri, position; PK playlistId+songUri,
+    cascade delete, index on songUri). Database version 4 -> 5 with
+    `MIGRATION_4_5`; existing songs are kept. Songs are referenced by URI.
+-   [x] `LibraryManager.getPlaylists()` (only songs still in the library,
+    in playlist order), `savePlaylist()` (create or rename + replace
+    songs), `deletePlaylist()`.
+-   [x] Library gets a fourth pill, Playlists (pills now scroll
+    horizontally if they don't fit). + creates a playlist (name + song
+    picker); tapping a playlist opens it; tapping a song plays it with
+    random-next limited to that playlist. The pencil on the playlist page
+    renames it, changes its songs (new picks append) or deletes it
+    (second tap confirms). Empty playlists show a playlist tile.
+-   [x] Shared `SongPicker` and `ModalActions` moved to Components and
+    reused by the Database album/artist sheet.
+-   [x] On the phone: the v4 -> v5 migration ran on the real database
+    without errors, and the user created a 3-song playlist that lists
+    with artwork and count. The user confirmed opening, editing and
+    deleting playlists work on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation
