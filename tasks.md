@@ -309,9 +309,7 @@ decision.
 -   [x] Library rows (Songs tab and album/artist detail) play on tap;
     the current song's title is shown in the trim color; missing songs
     are not tappable.
--   Not done yet: no MediaSession/foreground service, so there are no
-    system media controls or notification, and Android may stop playback
-    once the app is in the background (see the open decision below).
+-   Background playback and system controls: see Step 7f.
     Tested on a Samsung phone (Android 16): library tap-to-play, pause/
     play, next and the colored mini player work. Fixed a bug where the
     mini player kept the previous song's artwork after a song change
@@ -323,6 +321,27 @@ decision.
     the mini player color now uses the artwork's dominant hue bucket
     instead of a plain average (greyscale art falls back to the average).
     Both checked on the device.
+
+### Step 7f. System media controls and background playback (user request) [x]
+
+-   [x] User decision: playback continues with the app closed and is
+    controlled from Android's media controls.
+-   [x] Added `media3-session` and `PlaybackService` (a
+    `MediaSessionService`, foreground type `mediaPlayback`, with the
+    `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`
+    permissions). The app connects a `MediaController` on start, which
+    starts the service; Media3 posts the media notification and keeps the
+    service in the foreground while music plays. Swiping the app away
+    stops the service only if nothing is playing.
+-   [x] The session uses `PlaybackController.sessionPlayer`, a
+    `ForwardingPlayer` that advertises and routes next/previous to the
+    random-next / history-previous policy. Media items carry title,
+    artist and album; embedded cover art comes from the file and custom
+    artwork is passed as the artwork URI. Tapping the notification opens
+    the app.
+-   [x] Checked on the phone: notification and lock-screen player show
+    artwork, title, artist and seek bar; next, previous and pause work
+    with the app closed (via notification and media keys).
 
 ## Phase 4: Playback
 

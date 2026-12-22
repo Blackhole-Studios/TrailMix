@@ -25,6 +25,10 @@ import com.example.trailmix.data.LibraryManager
 import com.example.trailmix.R
 import com.example.trailmix.playback.LocalPlayback
 import com.example.trailmix.playback.PlaybackController
+import com.example.trailmix.playback.PlaybackService
+import android.content.ComponentName
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 
 enum class TrailMixScreen {
     LIBRARY,
@@ -50,6 +54,20 @@ fun TrailMixApp() {
 
     val playback = remember {
         PlaybackController.get(context)
+    }
+
+    // Connecting a controller starts PlaybackService, which publishes the
+    // system media controls and keeps music playing in the background.
+    DisposableEffect(Unit) {
+        val token = SessionToken(
+            context,
+            ComponentName(context, PlaybackService::class.java)
+        )
+        val controller = MediaController.Builder(context, token).buildAsync()
+
+        onDispose {
+            MediaController.releaseFuture(controller)
+        }
     }
 
     CompositionLocalProvider(LocalPlayback provides playback) {

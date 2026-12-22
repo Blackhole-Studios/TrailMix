@@ -5,9 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -18,6 +21,9 @@ import com.example.trailmix.data.Song
  * every "next" (button or end of song) is a random song from the library.
  * "Previous" restarts the song if more than [RESTART_THRESHOLD_MS] in,
  * otherwise goes back through the songs already played.
+ *
+ * [sessionPlayer] is what the system media controls (notification, lock
+ * screen) talk to; it routes their next/previous buttons to this policy.
  *
  * All calls must be made on the main thread (ExoPlayer requirement).
  */
@@ -40,6 +46,37 @@ class PlaybackController private constructor(context: Context) {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+
+    /**
+     * The player handed to the MediaSession. The underlying player only ever
+     * holds one item, so next/previous are advertised and handled here.
+     */
+    val sessionPlayer: Player = object : ForwardingPlayer(player) {
+
+        private val extraCommands = intArrayOf(
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+        )
+
+        override fun getAvailableCommands(): Player.Commands {
+            val base = super.getAvailableCommands()
+            return if (current == null) base
+            else base.buildUpon().addAll(*extraCommands).build()
+        }
+
+        override fun isCommandAvailable(command: Int): Boolean =
+            availableCommands.contains(command)
+
+        override fun hasNextMediaItem() = current != null
+        override fun hasPreviousMediaItem() = current != null
+
+        override fun seekToNext() = next()
+        override fun seekToNextMediaItem() = next()
+        override fun seekToPrevious() = previous()
+        override fun seekToPreviousMediaItem() = previous()
+    }
 
     /** Songs "next" can pick from. */
     private var pool: List<Song> = emptyList()
@@ -132,9 +169,38 @@ class PlaybackController private constructor(context: Context) {
 
     private fun start(song: Song) {
         current = song
-        player.setMediaItem(MediaItem.fromUri(song.uri))
+        player.setMediaItem(mediaItemFor(song))
         player.prepare()
         player.play()
+    }
+
+    /**
+     * Media item with the metadata the system controls display. Embedded
+     * cover art is read from the file by ExoPlayer; custom artwork picked in
+     * the app (a file:// copy) is passed as the artwork URI.
+     */
+    private fun mediaItemFor(song: Song): MediaItem {
+        fun String?.clean() = this?.trim()?.takeIf {
+            it.isNotEmpty() && !it.equals("<unknown>", ignoreCase = true)
+        }
+
+        val metadata = MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setArtist(song.artist.clean())
+            .setAlbumTitle(song.album.clean())
+            .apply {
+                song.thumbnail
+                    ?.let(Uri::parse)
+                    ?.takeIf { it.scheme == "file" }
+                    ?.let(::setArtworkUri)
+            }
+            .build()
+
+        return MediaItem.Builder()
+            .setMediaId(song.uri)
+            .setUri(song.uri)
+            .setMediaMetadata(metadata)
+            .build()
     }
 
     private fun pushHistory(song: Song) {
