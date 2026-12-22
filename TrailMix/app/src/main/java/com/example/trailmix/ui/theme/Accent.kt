@@ -24,6 +24,16 @@ enum class AccentColor(
 
     companion object {
         val DEFAULT = PURPLE
+
+        internal const val PREFS = "trailmix_settings"
+        internal const val KEY_ACCENT = "accent_color"
+
+        /** The saved accent, for code outside Compose (e.g. playback). */
+        fun saved(context: Context): AccentColor =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_ACCENT, null)
+                ?.let { name -> entries.firstOrNull { it.name == name } }
+                ?: DEFAULT
     }
 }
 
@@ -31,22 +41,14 @@ enum class AccentColor(
 class ThemeController(context: Context) {
 
     private val prefs =
-        context.getSharedPreferences("trailmix_settings", Context.MODE_PRIVATE)
+        context.getSharedPreferences(AccentColor.PREFS, Context.MODE_PRIVATE)
 
-    var accent by mutableStateOf(
-        prefs.getString(KEY_ACCENT, null)
-            ?.let { name -> AccentColor.entries.firstOrNull { it.name == name } }
-            ?: AccentColor.DEFAULT
-    )
+    var accent by mutableStateOf(AccentColor.saved(context))
         private set
 
     fun updateAccent(value: AccentColor) {
         accent = value
-        prefs.edit().putString(KEY_ACCENT, value.name).apply()
-    }
-
-    private companion object {
-        const val KEY_ACCENT = "accent_color"
+        prefs.edit().putString(AccentColor.KEY_ACCENT, value.name).apply()
     }
 }
 

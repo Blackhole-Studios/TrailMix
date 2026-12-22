@@ -15,6 +15,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.example.trailmix.data.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * App-wide player. Queue policy for now: the tapped song plays, then
@@ -28,6 +33,11 @@ import com.example.trailmix.data.Song
  * All calls must be made on the main thread (ExoPlayer requirement).
  */
 class PlaybackController private constructor(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    /** Main-thread scope for background lookups that feed back into the player. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     var current by mutableStateOf<Song?>(null)
         private set
@@ -169,9 +179,42 @@ class PlaybackController private constructor(context: Context) {
 
     private fun start(song: Song) {
         current = song
-        player.setMediaItem(mediaItemFor(song))
+        val item = mediaItemFor(song)
+        player.setMediaItem(item)
         player.prepare()
         player.play()
+
+        if (item.mediaMetadata.artworkUri == null) {
+            addPlaceholderArtIfNeeded(song, item)
+        }
+    }
+
+    /**
+     * Songs without cover art get generated trim-color artwork so the system
+     * media controls match the app. Replacing the item with the same URI
+     * only updates its metadata; playback is not interrupted.
+     */
+    private fun addPlaceholderArtIfNeeded(song: Song, item: MediaItem) {
+        scope.launch {
+            val placeholder = withContext(Dispatchers.IO) {
+                if (PlaceholderArtwork.hasEmbeddedArt(appContext, song.uri)) null
+                else PlaceholderArtwork.bytes(PlaceholderArtwork.currentAccent(appContext))
+            } ?: return@launch
+
+            // The song may have changed while we were looking.
+            if (player.currentMediaItem?.mediaId != song.uri) return@launch
+
+            player.replaceMediaItem(
+                0,
+                item.buildUpon()
+                    .setMediaMetadata(
+                        item.mediaMetadata.buildUpon()
+                            .setArtworkData(placeholder, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                            .build()
+                    )
+                    .build()
+            )
+        }
     }
 
     /**

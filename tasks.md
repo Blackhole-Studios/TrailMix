@@ -339,6 +339,12 @@ decision.
     artist and album; embedded cover art comes from the file and custom
     artwork is passed as the artwork URI. Tapping the notification opens
     the app.
+-   [x] Songs without artwork use the trim color everywhere: the in-app
+    placeholder tile is `primaryContainer` with a `primary` note, and the
+    system controls get generated artwork (`PlaceholderArtwork`, deep trim
+    color with a trim-color note) added via `replaceMediaItem` once a
+    background check finds no embedded art, so playback isn't
+    interrupted. Uses the accent saved at the time the song starts.
 -   [x] Checked on the phone: notification and lock-screen player show
     artwork, title, artist and seek bar; next, previous and pause work
     with the app closed (via notification and media keys).
