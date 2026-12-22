@@ -3,7 +3,10 @@ package com.example.trailmix
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.trailmix.screen.TrailMixApp
+import com.example.trailmix.ui.theme.LocalThemeController
+import com.example.trailmix.ui.theme.ThemeController
 import com.example.trailmix.ui.theme.TrailMixTheme
 
 class MainActivity : ComponentActivity() {
@@ -11,9 +14,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val themeController = ThemeController(applicationContext)
+
         setContent {
-            TrailMixTheme {
-                TrailMixApp()
+            CompositionLocalProvider(
+                LocalThemeController provides themeController
+            ) {
+                TrailMixTheme(accent = themeController.accent) {
+                    TrailMixApp()
+                }
             }
         }
         window.navigationBarColor =

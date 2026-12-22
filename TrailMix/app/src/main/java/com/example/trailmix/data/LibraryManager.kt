@@ -100,15 +100,11 @@ class LibraryManager(
 
     suspend fun processSongs(
         newSongs: List<Song>,
-        selectedSongs: Set<Song>
+        selectedSongUris: Set<String>
     ) {
-        val selectedUris = selectedSongs
-            .map { it.uri }
-            .toSet()
-
         val processedNewSongs = newSongs.map { song ->
             song.copy(
-                show = song.uri in selectedUris
+                show = song.uri in selectedSongUris
             )
         }
 
@@ -120,7 +116,7 @@ class LibraryManager(
 
         val updatedSongs = existingSongs.map { song ->
             song.copy(
-                show = song.uri in selectedUris
+                show = song.uri in selectedSongUris
             )
         }
 

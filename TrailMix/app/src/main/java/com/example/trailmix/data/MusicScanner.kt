@@ -78,7 +78,8 @@ class MusicScanner(
                         title = it.getString(titleColumn),
                         artist = it.getString(artistColumn),
                         album = it.getString(albumColumn),
-                        duration = it.getLong(durationColumn)
+                        duration = it.getLong(durationColumn),
+                        thumbnail = uri
                     )
                 )
             }

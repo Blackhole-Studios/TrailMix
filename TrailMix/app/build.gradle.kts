@@ -58,5 +58,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.compose.material:material-icons-extended")
 }

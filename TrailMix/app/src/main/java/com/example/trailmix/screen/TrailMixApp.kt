@@ -2,7 +2,14 @@ package com.example.trailmix.screen
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.res.painterResource
@@ -16,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.trailmix.data.LibraryManager
 import com.example.trailmix.R
+import com.example.trailmix.playback.LocalPlayback
+import com.example.trailmix.playback.PlaybackController
 
 enum class TrailMixScreen {
     LIBRARY,
@@ -39,11 +48,90 @@ fun TrailMixApp() {
         LibraryManager(context)
     }
 
+    val playback = remember {
+        PlaybackController.get(context)
+    }
+
+    CompositionLocalProvider(LocalPlayback provides playback) {
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
 
         bottomBar = {
+            Column {
+
+            AnimatedVisibility(
+                visible = playback.current != null,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            ) {
+                MiniPlayer()
+            }
+
             NavigationBar {
+
+                NavigationBarItem(
+                    selected = currentScreen == TrailMixScreen.SETTINGS,
+                    onClick = {
+                        currentScreen = TrailMixScreen.SETTINGS
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (currentScreen == TrailMixScreen.SETTINGS)
+                                    R.drawable.settings_filled
+                                else
+                                    R.drawable.settings_unfilled
+                            ),
+                            contentDescription = "Settings"
+                        )
+                    },
+                    label = {
+                        Text("Settings")
+                    }
+                )
+
+                NavigationBarItem(
+                    selected = currentScreen == TrailMixScreen.DATABASE,
+                    onClick = {
+                        currentScreen = TrailMixScreen.DATABASE
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (currentScreen == TrailMixScreen.DATABASE)
+                                    R.drawable.database_filled
+                                else
+                                    R.drawable.database_unfilled
+                            ),
+                            contentDescription = "Database"
+                        )
+                    },
+                    label = {
+                        Text("Database")
+                    }
+                )
+
+                NavigationBarItem(
+                    selected = currentScreen == TrailMixScreen.HOME,
+                    onClick = {
+                        currentScreen = TrailMixScreen.HOME
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(
+                                if (currentScreen == TrailMixScreen.HOME)
+                                    R.drawable.home_filled
+                                else
+                                    R.drawable.home_unfilled
+                            ),
+                            contentDescription = "Home"
+                        )
+                    },
+                    label = {
+                        Text("Home")
+                    }
+                )
 
                 NavigationBarItem(
                     selected = currentScreen == TrailMixScreen.LIBRARY,
@@ -82,70 +170,7 @@ fun TrailMixApp() {
                     label = {
                         Text("Search")
                     }
-                )
-
-                NavigationBarItem(
-                    selected = currentScreen == TrailMixScreen.HOME,
-                    onClick = {
-                        currentScreen = TrailMixScreen.HOME
-                    },
-                    icon = {
-                        Icon(
-                            painter = painterResource(
-                                if (currentScreen == TrailMixScreen.HOME)
-                                    R.drawable.home_filled
-                                else
-                                    R.drawable.home_unfilled
-                            ),
-                            contentDescription = "Home"
-                        )
-                    },
-                    label = {
-                        Text("Home")
-                    }
-                )
-
-                NavigationBarItem(
-                    selected = currentScreen == TrailMixScreen.DATABASE,
-                    onClick = {
-                        currentScreen = TrailMixScreen.DATABASE
-                    },
-                    icon = {
-                        Icon(
-                            painter = painterResource(
-                                if (currentScreen == TrailMixScreen.DATABASE)
-                                    R.drawable.database_filled
-                                else
-                                    R.drawable.database_unfilled
-                            ),
-                            contentDescription = "Database"
-                        )
-                    },
-                    label = {
-                        Text("Database")
-                    }
-                )
-
-                NavigationBarItem(
-                    selected = currentScreen == TrailMixScreen.SETTINGS,
-                    onClick = {
-                        currentScreen = TrailMixScreen.SETTINGS
-                    },
-                    icon = {
-                        Icon(
-                            painter = painterResource(
-                                if (currentScreen == TrailMixScreen.SETTINGS)
-                                    R.drawable.settings_filled
-                                else
-                                    R.drawable.settings_unfilled
-                            ),
-                            contentDescription = "Settings"
-                        )
-                    },
-                    label = {
-                        Text("Settings")
-                    }
-                )
+                )            }
             }
         }
     ) { padding ->
@@ -189,5 +214,6 @@ fun TrailMixApp() {
                 }
             }
         }
+    }
     }
 }
