@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Song::class, Playlist::class, PlaylistSong::class],
-    version = 5,
+    entities = [Song::class, Playlist::class, PlaylistSong::class, Play::class],
+    version = 6,
     exportSchema = false
 )
 abstract class TrailMixDatabase : RoomDatabase() {
@@ -17,6 +17,8 @@ abstract class TrailMixDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
 
     abstract fun playlistDao(): PlaylistDao
+
+    abstract fun playDao(): PlayDao
 
     companion object {
 
@@ -50,6 +52,21 @@ abstract class TrailMixDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `plays` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`songUri` TEXT NOT NULL, " +
+                        "`playedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_plays_songUri` " +
+                        "ON `plays` (`songUri`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: TrailMixDatabase? = null
 
@@ -62,7 +79,7 @@ abstract class TrailMixDatabase : RoomDatabase() {
                     TrailMixDatabase::class.java,
                     "trailmix_database"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(false)
                     .build()
 

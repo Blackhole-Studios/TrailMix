@@ -385,6 +385,30 @@ decision.
 -   [x] On the phone: typing "tame" returned 23 matching songs with
     artwork; the user confirmed the rest of search works on the device.
 
+### Step 7i. Home page (user request) [x]
+
+-   [x] Play history: new Room table `plays` (id, songUri, playedAt;
+    index on songUri), database version 5 -> 6 with `MIGRATION_5_6`.
+    `PlaybackController` records a play once a song has been heard for
+    30 s (or half of a shorter song), so skipping doesn't count.
+    `LibraryManager.getPlayStats()`; "Clear storage" also clears plays.
+-   [x] Home header: placeholder logo (trim-color tile with a mountain
+    icon) + "TrailMix" on the left, a small search pill on the right
+    that opens the Search tab. Time-of-day greeting below.
+-   [x] Sections: Shuffle everything, Recently played (2-column quick
+    tiles), Your most played, Top artists, Top albums, Your playlists,
+    Rediscover (never played or not in 14 days, shuffled per visit).
+    Artists / albums / playlists rank by total plays, then size, so Home
+    is useful before any listening. Sections with nothing to show are
+    hidden. Tapping a group opens the shared detail page.
+-   [x] Settings > Home: switch each section on/off, move it up/down,
+    "Reset to default". Stored in `trailmix_settings` as `home_sections`
+    (new sections added later appear at the end, switched on).
+-   [x] On the phone: the v5 -> v6 migration ran without errors and Home
+    rendered header, greeting, shuffle, top artists/albums, playlists and
+    Rediscover with artwork. The user confirmed the rest works on the
+    device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation

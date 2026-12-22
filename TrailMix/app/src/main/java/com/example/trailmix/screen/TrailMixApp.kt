@@ -212,7 +212,10 @@ fun TrailMixApp() {
                 }
 
                 TrailMixScreen.HOME -> {
-                    HomeScreen()
+                    HomeScreen(
+                        libraryManager = libraryManager,
+                        onSearch = { currentScreen = TrailMixScreen.SEARCH }
+                    )
                 }
 
                 TrailMixScreen.DATABASE -> {

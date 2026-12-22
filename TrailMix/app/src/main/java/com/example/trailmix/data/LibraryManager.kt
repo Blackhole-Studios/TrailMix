@@ -17,6 +17,9 @@ class LibraryManager(
     private val playlistDao =
         database.playlistDao()
 
+    private val playDao =
+        database.playDao()
+
     private val scanner =
         MusicScanner(context)
 
@@ -139,7 +142,12 @@ class LibraryManager(
 
     suspend fun deleteEverything() {
         dao.deleteAll()
+        playDao.deleteAll()
     }
+
+    /** Play count and last-played time per song URI. */
+    suspend fun getPlayStats(): Map<String, PlayStat> =
+        playDao.getStats().associateBy { it.songUri }
     suspend fun updateSong(song: Song) {
         dao.update(song)
     }

@@ -10,6 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.ui.draw.scale
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,6 +42,13 @@ fun SettingScreen() {
     val scope = rememberCoroutineScope()
 
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    var homeLayout by remember { mutableStateOf(HomeLayout.load(context)) }
+
+    fun updateLayout(layout: List<HomeSectionSetting>) {
+        homeLayout = layout
+        HomeLayout.save(context, layout)
+    }
 
     Column(
         modifier = Modifier
@@ -75,6 +85,59 @@ fun SettingScreen() {
                         onClick = { themeController.updateAccent(accent) }
                     )
                 }
+            }
+        }
+
+        SectionHeader(
+            title = "Home",
+            modifier = Modifier.padding(top = 12.dp)
+        )
+
+        SettingsCard {
+            Text(
+                text = "Home layout",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "Choose which sections Home shows, and their order.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+            )
+
+            homeLayout.forEachIndexed { index, setting ->
+                HomeSectionRow(
+                    setting = setting,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < homeLayout.lastIndex,
+                    onToggle = {
+                        updateLayout(
+                            homeLayout.toMutableList().also {
+                                it[index] = setting.copy(enabled = !setting.enabled)
+                            }
+                        )
+                    },
+                    onMove = { delta ->
+                        updateLayout(
+                            homeLayout.toMutableList().also {
+                                val other = index + delta
+                                it[index] = it[other]
+                                it[other] = setting
+                            }
+                        )
+                    }
+                )
+            }
+
+            TextButton(
+                onClick = {
+                    updateLayout(HomeSection.entries.map { HomeSectionSetting(it, true) })
+                },
+                shape = CircleShape,
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
+                Text("Reset to default", fontWeight = FontWeight.Medium)
             }
         }
 
@@ -134,6 +197,60 @@ private fun SettingsCard(
             .padding(16.dp),
         content = content
     )
+}
+
+@Composable
+private fun HomeSectionRow(
+    setting: HomeSectionSetting,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onToggle: () -> Unit,
+    onMove: (delta: Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = setting.section.label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (setting.enabled) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = setting.section.description,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        IconButton(
+            onClick = { onMove(-1) },
+            enabled = canMoveUp,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up")
+        }
+        IconButton(
+            onClick = { onMove(1) },
+            enabled = canMoveDown,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down")
+        }
+
+        Switch(
+            checked = setting.enabled,
+            onCheckedChange = { onToggle() },
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .scale(0.85f)
+        )
+    }
 }
 
 @Composable

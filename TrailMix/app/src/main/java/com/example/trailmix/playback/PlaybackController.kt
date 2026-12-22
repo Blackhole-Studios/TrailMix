@@ -14,9 +14,13 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.example.trailmix.data.Play
 import com.example.trailmix.data.Song
+import com.example.trailmix.data.TrailMixDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +42,11 @@ class PlaybackController private constructor(context: Context) {
 
     /** Main-thread scope for background lookups that feed back into the player. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val playDao = TrailMixDatabase.getDatabase(appContext).playDao()
+
+    /** Waits for the current song to be listened to long enough to count. */
+    private var listenJob: Job? = null
 
     var current by mutableStateOf<Song?>(null)
         private set
@@ -183,9 +192,35 @@ class PlaybackController private constructor(context: Context) {
         player.setMediaItem(item)
         player.prepare()
         player.play()
+        countListen(song)
 
         if (item.mediaMetadata.artworkUri == null) {
             addPlaceholderArtIfNeeded(song, item)
+        }
+    }
+
+    /**
+     * Records a play once [song] has been heard for 30 s (or half of a
+     * shorter song), so skipping past songs doesn't count as listening.
+     */
+    private fun countListen(song: Song) {
+        listenJob?.cancel()
+        listenJob = scope.launch {
+            while (true) {
+                delay(LISTEN_POLL_MS)
+                if (current?.uri != song.uri) return@launch
+                val duration = player.duration
+                val needed = if (duration > 0) minOf(LISTEN_THRESHOLD_MS, duration / 2)
+                else LISTEN_THRESHOLD_MS
+                if (player.currentPosition >= needed) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            playDao.insert(Play(songUri = song.uri, playedAt = System.currentTimeMillis()))
+                        }
+                    }
+                    return@launch
+                }
+            }
         }
     }
 
@@ -253,6 +288,8 @@ class PlaybackController private constructor(context: Context) {
 
     companion object {
         private const val RESTART_THRESHOLD_MS = 3_000L
+        private const val LISTEN_THRESHOLD_MS = 30_000L
+        private const val LISTEN_POLL_MS = 2_000L
         private const val MAX_HISTORY = 100
 
         @Volatile
