@@ -409,6 +409,25 @@ decision.
     Rediscover with artwork. The user confirmed the rest works on the
     device.
 
+### Step 7j. Recent searches (user request) [x]
+
+-   [x] Before typing, Search shows "Recent searches" (newest first, max
+    15, Clear all, ✕ per item). Stored in `trailmix_settings` as
+    `recent_searches` (JSON list of type + value).
+-   [x] Opening a result saves that item (song by URI, artist, album,
+    playlist by id), shown with artwork and "Song • Artist" style
+    subtitles. Searching without opening anything (keyboard search key,
+    or leaving the tab with text typed) saves the query text instead,
+    shown with a history icon.
+-   [x] Tapping a recent song plays it, an artist / album / playlist opens
+    it, a query fills the box. Items whose target no longer exists are
+    hidden.
+-   [x] On the phone: submitting a typed query with the keyboard search
+    key saved it as a text entry; tapping "Instant Destiny" from results
+    saved the song with artwork and "Song • Tame Impala". Opening a
+    recent artist / album / playlist and the ✕ / Clear all buttons were
+    not tapped on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation
