@@ -3,6 +3,9 @@ package com.example.trailmix.data
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 
 class LibraryManager(
     context: Context
@@ -22,6 +25,10 @@ class LibraryManager(
 
     private val scanner =
         MusicScanner(context)
+
+    /** Bumped whenever playlists change, so open screens can reload them. */
+    var playlistsVersion by mutableIntStateOf(0)
+        private set
 
     suspend fun getLibrary(): List<Song> {
         return dao.getAll()
@@ -186,10 +193,22 @@ class LibraryManager(
         }
 
         playlistDao.setSongs(playlistId, songUris)
+        playlistsVersion++
         return playlistId
     }
 
     suspend fun deletePlaylist(id: Long) {
         playlistDao.deletePlaylist(id)
+        playlistsVersion++
+    }
+
+    /** Ids of the playlists that contain [songUri]. */
+    suspend fun playlistIdsWith(songUri: String): Set<Long> =
+        playlistDao.playlistIdsWith(songUri).toSet()
+
+    /** Puts [songUri] in exactly the playlists in [playlistIds]. */
+    suspend fun setPlaylistsFor(songUri: String, playlistIds: Set<Long>) {
+        playlistDao.setPlaylistsFor(songUri, playlistIds)
+        playlistsVersion++
     }
 }

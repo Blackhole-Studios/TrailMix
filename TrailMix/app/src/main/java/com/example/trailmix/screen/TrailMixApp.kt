@@ -7,6 +7,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.example.trailmix.data.Song
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
@@ -56,6 +64,31 @@ fun TrailMixApp() {
         PlaybackController.get(context)
     }
 
+    var showPlayer by remember { mutableStateOf(false) }
+    var addToPlaylist by remember { mutableStateOf<Song?>(null) }
+
+    // Whether the playing song is in any playlist, for the add button.
+    val currentUri = playback.current?.uri
+    val inPlaylist by produceState(false, currentUri, libraryManager.playlistsVersion) {
+        value = currentUri != null && libraryManager.playlistIdsWith(currentUri).isNotEmpty()
+    }
+
+    // Close the full player when nothing is playing.
+    LaunchedEffect(currentUri) { if (currentUri == null) showPlayer = false }
+
+    // Android 13+: the media notification needs notification permission.
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // Connecting a controller starts PlaybackService, which publishes the
     // system media controls and keeps music playing in the background.
     DisposableEffect(Unit) {
@@ -72,6 +105,8 @@ fun TrailMixApp() {
 
     CompositionLocalProvider(LocalPlayback provides playback) {
 
+    Box(modifier = Modifier.fillMaxSize()) {
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
 
@@ -83,7 +118,11 @@ fun TrailMixApp() {
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
             ) {
-                MiniPlayer()
+                MiniPlayer(
+                    inPlaylist = inPlaylist,
+                    onExpand = { showPlayer = true },
+                    onAddToPlaylist = { addToPlaylist = it }
+                )
             }
 
             NavigationBar {
@@ -236,5 +275,24 @@ fun TrailMixApp() {
             }
         }
     }
+
+    AnimatedVisibility(
+        visible = showPlayer && playback.current != null,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+    ) {
+        NowPlayingScreen(
+            inPlaylist = inPlaylist,
+            onAddToPlaylist = { addToPlaylist = it },
+            onClose = { showPlayer = false }
+        )
+    }
+    }
+
+    AddToPlaylistModal(
+        song = addToPlaylist,
+        libraryManager = libraryManager,
+        onDismiss = { addToPlaylist = null }
+    )
     }
 }

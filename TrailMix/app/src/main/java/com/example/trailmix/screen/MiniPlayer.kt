@@ -6,6 +6,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -41,7 +42,12 @@ private val ThumbSize = 44.dp
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
-fun MiniPlayer(modifier: Modifier = Modifier) {
+fun MiniPlayer(
+    inPlaylist: Boolean,
+    onExpand: () -> Unit,
+    onAddToPlaylist: (com.example.trailmix.data.Song) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val playback = LocalPlayback.current
     val song = playback.current ?: return
 
@@ -49,7 +55,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { ThumbSize.roundToPx() }
     val artwork = rememberArtwork(song, px)
 
-    val fallback = lerp(MaterialTheme.colorScheme.primary, Color(0xFF161616), 0.62f)
+    val fallback = fallbackPlayerColor()
     val sampled = remember(artwork) { artwork?.let(::barColorFrom) }
 
     val background by animateColorAsState(
@@ -70,6 +76,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .background(background)
+            .clickable(onClick = onExpand)
     ) {
         Row(
             modifier = Modifier
@@ -108,6 +115,11 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
                     )
                 }
             }
+
+            AddToPlaylistButton(
+                inPlaylist = inPlaylist,
+                onClick = { onAddToPlaylist(song) }
+            )
 
             IconButton(onClick = playback::previous) {
                 Icon(
@@ -160,7 +172,7 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
  * strongest color instead of a muddy average. Greyscale covers fall back
  * to their average. The result is darkened enough for white text.
  */
-private fun barColorFrom(image: ImageBitmap): Color? = runCatching {
+internal fun barColorFrom(image: ImageBitmap): Color? = runCatching {
     val source = image.asAndroidBitmap().let {
         // Hardware bitmaps can't be read pixel by pixel.
         if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it

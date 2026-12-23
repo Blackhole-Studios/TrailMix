@@ -88,6 +88,11 @@ fun LibraryScreen(
         loading = false
     }
 
+    // Picks up playlist changes made elsewhere, e.g. from the player.
+    LaunchedEffect(libraryManager.playlistsVersion) {
+        playlists = libraryManager.getPlaylists()
+    }
+
     val groups = remember(songs, tab) { groupSongs(songs, tab) }
     val openGroup = groups.firstOrNull { it.name == openGroupName }
     val openPlaylist = playlists.firstOrNull { it.playlist.id == openPlaylistId }

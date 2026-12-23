@@ -68,6 +68,25 @@ interface PlaylistDao {
     @Insert
     suspend fun insertEntries(entries: List<PlaylistSong>)
 
+    @Query("SELECT playlistId FROM playlist_songs WHERE songUri = :songUri")
+    suspend fun playlistIdsWith(songUri: String): List<Long>
+
+    @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun lastPosition(playlistId: Long): Int
+
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songUri = :songUri")
+    suspend fun deleteEntry(playlistId: Long, songUri: String)
+
+    /** Makes [songUri] a member of exactly [playlistIds]; new entries go at the end. */
+    @Transaction
+    suspend fun setPlaylistsFor(songUri: String, playlistIds: Set<Long>) {
+        val current = playlistIdsWith(songUri).toSet()
+        (current - playlistIds).forEach { deleteEntry(it, songUri) }
+        (playlistIds - current).forEach { id ->
+            insertEntries(listOf(PlaylistSong(id, songUri, lastPosition(id) + 1)))
+        }
+    }
+
     /** Replaces the playlist's songs with [songUris], in that order. */
     @Transaction
     suspend fun setSongs(playlistId: Long, songUris: List<String>) {

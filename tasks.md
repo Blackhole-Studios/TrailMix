@@ -428,6 +428,31 @@ decision.
     recent artist / album / playlist and the ✕ / Clear all buttons were
     not tapped on the device.
 
+### Step 7k. Player page, forward history, add to playlist (user request) [x]
+
+-   [x] Next after Previous retraces the same songs: songs stepped back
+    from go on a forward stack that Next replays (button, notification
+    or song end) before picking new random songs. Playing a song by
+    tapping it clears the forward stack.
+-   [x] Media notification: the app now declares and asks for
+    `POST_NOTIFICATIONS` (Android 13+). Without it the Samsung phone
+    posted the notification but hid it from the shade.
+-   [x] Tapping the mini player opens a full-screen player: big artwork,
+    title / artist, a seek slider with elapsed and total time, previous /
+    play-pause / next. Background is a gradient from the artwork color
+    (trim color when there is none). It closes with Back, the down arrow,
+    or by dragging it down.
+-   [x] Circle-plus button in the mini player and full player. It opens
+    "Add to playlist": every playlist has a round toggle, already filled
+    where the song is in it. Done saves (new songs go at the end) and
+    there is a "New playlist" option. The button becomes a filled check
+    once the song is in any playlist. The Library refreshes playlists
+    after changes.
+-   [x] On the phone: the install and the permission prompt worked
+    (permission granted); the shade showed no notification before the
+    fix. The user confirmed the player page, slider, back/forward,
+    notification and playlist picker work on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation

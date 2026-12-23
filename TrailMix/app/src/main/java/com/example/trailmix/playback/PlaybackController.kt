@@ -29,7 +29,8 @@ import kotlinx.coroutines.withContext
  * App-wide player. Queue policy for now: the tapped song plays, then
  * every "next" (button or end of song) is a random song from the library.
  * "Previous" restarts the song if more than [RESTART_THRESHOLD_MS] in,
- * otherwise goes back through the songs already played.
+ * otherwise goes back through the songs already played. After going back,
+ * "next" retraces the same songs forward before picking new random ones.
  *
  * [sessionPlayer] is what the system media controls (notification, lock
  * screen) talk to; it routes their next/previous buttons to this policy.
@@ -103,6 +104,9 @@ class PlaybackController private constructor(context: Context) {
     /** Songs played before [current], most recent last. */
     private val history = ArrayDeque<Song>()
 
+    /** Songs stepped back from with "previous", next one to replay last. */
+    private val forward = ArrayDeque<Song>()
+
     /** Consecutive failed songs, so a library of unplayable files can't loop forever. */
     private var consecutiveErrors = 0
 
@@ -135,6 +139,8 @@ class PlaybackController private constructor(context: Context) {
     fun play(song: Song, library: List<Song>) {
         pool = library.filter { it.show && !it.missing }
         current?.let { pushHistory(it) }
+        // A new choice replaces the path we had stepped back along.
+        forward.clear()
         start(song)
     }
 
@@ -155,6 +161,14 @@ class PlaybackController private constructor(context: Context) {
 
     fun next() {
         val playing = current
+
+        // Retrace songs we went back from before picking a new random one.
+        if (forward.isNotEmpty()) {
+            playing?.let { pushHistory(it) }
+            start(forward.removeLast())
+            return
+        }
+
         val candidates = pool.filter { it.uri != playing?.uri }
 
         if (candidates.isEmpty()) {
@@ -176,7 +190,20 @@ class PlaybackController private constructor(context: Context) {
             return
         }
 
+        current?.let { forward.addLast(it) }
         start(history.removeLast())
+    }
+
+    /** Current position in milliseconds. */
+    fun positionMs(): Long = player.currentPosition.coerceAtLeast(0)
+
+    /** Song length in milliseconds, or 0 when unknown. */
+    fun durationMs(): Long =
+        player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+
+    fun seekTo(positionMs: Long) {
+        if (current == null) return
+        player.seekTo(positionMs.coerceAtLeast(0))
     }
 
     /** Playback progress in 0..1, or 0 when unknown. */
