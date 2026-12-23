@@ -512,6 +512,22 @@ decision.
 -   [x] On the phone: installed; the user confirmed the new Settings
     look and the Listening stats page work on the device.
 
+### Step 7o. Release APK (user request) [ ]
+
+-   [x] Release build shrinks code and resources with R8
+    (`isMinifyEnabled`, `isShrinkResources`, `proguard-rules.pro`):
+    2.5 MB instead of 22.9 MB for debug.
+-   [x] Release signing reads `TrailMix/keystore.properties` (git-ignored
+    along with `*.jks` / `*.keystore`; template in
+    `keystore.properties.example`). Without it the release APK is built
+    unsigned.
+-   [x] On the phone: the shrunk build, installed next to the real app
+    as `com.example.trailmix.check` (temporary build type, since
+    removed), started, scanned and imported songs, showed Home with
+    artwork, played songs, and changed the trim color, with no crashes.
+-   [ ] The user still needs to create the key (keytool) and fill in
+    `keystore.properties` to get a signed `app-release.apk`.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation
