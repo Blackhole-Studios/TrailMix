@@ -1,3 +1,5 @@
+## Claude did help significantly in production
+
 # TrailMix ⛰️
 
 TrailMix is an offline music player for Android (iOS later) built around the music already stored on your device.
