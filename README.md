@@ -1,4 +1,4 @@
-## Claude did help significantly in production
+## Claude did help significantly in production (about 50/50)
 
 # TrailMix ⛰️
 
