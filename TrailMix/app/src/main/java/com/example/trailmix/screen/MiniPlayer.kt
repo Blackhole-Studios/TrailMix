@@ -1,5 +1,9 @@
 package com.example.trailmix.screen
 
+import androidx.compose.ui.platform.LocalContext
+import com.example.trailmix.settings.AppSettings
+import com.example.trailmix.settings.PlayerColor
+
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -56,7 +60,8 @@ fun MiniPlayer(
     val artwork = rememberArtwork(song, px)
 
     val fallback = fallbackPlayerColor()
-    val sampled = remember(artwork) { artwork?.let(::barColorFrom) }
+    val useArtwork = AppSettings.get(LocalContext.current).player == PlayerColor.ARTWORK
+    val sampled = remember(artwork, useArtwork) { artwork?.takeIf { useArtwork }?.let(::barColorFrom) }
 
     val background by animateColorAsState(
         targetValue = sampled ?: fallback,

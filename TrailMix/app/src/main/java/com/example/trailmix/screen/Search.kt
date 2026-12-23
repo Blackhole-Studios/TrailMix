@@ -93,7 +93,7 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(libraryManager.libraryVersion, libraryManager.playlistsVersion) {
         songs = libraryManager.getLibrary().filter { it.show }
         playlists = libraryManager.getPlaylists()
     }

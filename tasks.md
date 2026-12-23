@@ -468,6 +468,37 @@ decision.
     Settings card, in-order playback and the repeat modes work on the
     device.
 
+### Step 7m. Settings pages and new options (user request) [x]
+
+-   [x] Settings is a list of pages (Appearance, Playback, Audio, Library,
+    Home & stats, Data), each with an icon and a one-line description;
+    every option on a page has a short description under its title.
+    Values live in `settings/AppSettings.kt` (Compose state, stored in
+    `trailmix_settings`).
+-   [x] Playback: shuffle, repeat, gapless (next song queued in the
+    player), crossfade 0-12 s (fades out / in; songs don't overlap),
+    skip silence, resume the last song paused at its position on launch,
+    sleep timer (15/30/45/60 min or end of song; also a moon button in
+    the full player).
+-   [x] Audio: Android equalizer on the player's audio session (presets
+    or custom bands), volume normalization from ReplayGain tags (ID3
+    TXXX / Vorbis comments; only lowers loud songs), pause when
+    headphones disconnect.
+-   [x] Library: scan on launch (adds new songs automatically, only with
+    the audio permission), ignore files under 30/60 s, per-folder
+    on/off (MediaStore RELATIVE_PATH), default Library tab, Songs order
+    (title, artist, recently added, most played).
+-   [x] Home & stats: Home layout, count plays on/off, "counts as a
+    listen" 10/30/60 s, Rediscover window 7/14/30/60 days, clear
+    listening history (tap twice).
+-   [x] Appearance: trim color, theme System/Light/Dark, player
+    background from artwork or trim color, artwork in lists on/off.
+-   [x] Data: back up playlists, play history and settings to a JSON
+    file; restore matches songs by URI, then title + artist; clear
+    storage (tap twice).
+-   [x] On the phone: installed; the user confirmed the Settings pages
+    and options work on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation

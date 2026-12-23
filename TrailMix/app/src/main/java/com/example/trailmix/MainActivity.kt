@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.example.trailmix.settings.AppSettings
+import com.example.trailmix.settings.ThemeMode
 import com.example.trailmix.screen.TrailMixApp
 import com.example.trailmix.ui.theme.LocalThemeController
 import com.example.trailmix.ui.theme.ThemeController
@@ -20,7 +23,13 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalThemeController provides themeController
             ) {
-                TrailMixTheme(accent = themeController.accent) {
+                val settings = AppSettings.get(applicationContext)
+                val dark = when (settings.theme) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                }
+                TrailMixTheme(darkTheme = dark, accent = themeController.accent) {
                     TrailMixApp()
                 }
             }

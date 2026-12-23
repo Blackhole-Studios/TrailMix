@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.ui.platform.LocalContext
+import com.example.trailmix.settings.AppSettings
+import com.example.trailmix.settings.PlayerColor
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -90,7 +94,9 @@ fun NowPlayingScreen(
     // Same small size the mini player samples, so colors match exactly.
     val smallPx = with(LocalDensity.current) { 44.dp.roundToPx() }
     val smallArt = rememberArtwork(song, smallPx)
-    val sampled = remember(smallArt) { smallArt?.let(::barColorFrom) }
+    val useArtwork = AppSettings.get(LocalContext.current).player == PlayerColor.ARTWORK
+    val sampled = remember(smallArt, useArtwork) { smallArt?.takeIf { useArtwork }?.let(::barColorFrom) }
+    var sleepPicker by remember { mutableStateOf(false) }
     val top by animateColorAsState(
         targetValue = sampled ?: fallbackPlayerColor(),
         animationSpec = tween(450),
@@ -163,8 +169,19 @@ fun NowPlayingScreen(
                 modifier = Modifier.weight(1f)
             )
 
-            // Balances the close button so the title stays centered.
-            Spacer(modifier = Modifier.size(48.dp - 12.dp))
+            // Sleep timer; tinted while one is set.
+            val sleeping = playback.sleepEndsAt != null || playback.sleepAfterSong
+            IconButton(
+                onClick = { sleepPicker = true },
+                modifier = Modifier.offset(x = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bedtime,
+                    contentDescription = "Sleep timer",
+                    tint = if (sleeping) MaterialTheme.colorScheme.primary else Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -282,6 +299,61 @@ fun NowPlayingScreen(
             }
         }
     }
+
+    SleepTimerModal(visible = sleepPicker, onDismiss = { sleepPicker = false })
+}
+
+/** Sleep timer choices; shared by the full player and Settings. */
+@Composable
+fun SleepTimerModal(visible: Boolean, onDismiss: () -> Unit) {
+    val playback = LocalPlayback.current
+    ModalOverlay(value = if (visible) Unit else null, onDismiss = onDismiss) {
+        ModalEyebrow("Sleep timer")
+        Text(
+            text = sleepTimerStatus(playback.sleepEndsAt, playback.sleepAfterSong),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
+        )
+        SLEEP_MINUTES.forEach { minutes ->
+            SleepOption("$minutes minutes") { playback.setSleepTimer(minutes); onDismiss() }
+        }
+        SleepOption("End of this song") { playback.sleepAtEndOfSong(); onDismiss() }
+        if (playback.sleepEndsAt != null || playback.sleepAfterSong) {
+            SleepOption("Turn off timer", color = MaterialTheme.colorScheme.error) {
+                playback.cancelSleepTimer(); onDismiss()
+            }
+        }
+    }
+}
+
+internal val SLEEP_MINUTES = listOf(15, 30, 45, 60)
+
+/** "Pauses in 12 min", or a hint when no timer is set. */
+@Composable
+internal fun sleepTimerStatus(endsAt: Long?, afterSong: Boolean): String {
+    if (afterSong) return "Stops when this song ends."
+    if (endsAt == null) return "Pauses the music after a while."
+    val now by produceState(System.currentTimeMillis(), endsAt) {
+        while (true) { value = System.currentTimeMillis(); delay(1000) }
+    }
+    val minutes = ((endsAt - now) / 60_000L).coerceAtLeast(0) + 1
+    return "Pauses in $minutes min."
+}
+
+@Composable
+private fun SleepOption(label: String, color: Color = Color.Unspecified, onClick: () -> Unit) {
+    Text(
+        text = label,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp, horizontal = 4.dp)
+    )
 }
 
 /** Slider over the song with elapsed and total time; seeks on release. */

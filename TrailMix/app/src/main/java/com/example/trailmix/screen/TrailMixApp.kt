@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.example.trailmix.data.Song
+import com.example.trailmix.settings.AppSettings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
@@ -71,6 +72,12 @@ fun TrailMixApp() {
     val currentUri = playback.current?.uri
     val inPlaylist by produceState(false, currentUri, libraryManager.playlistsVersion) {
         value = currentUri != null && libraryManager.playlistIdsWith(currentUri).isNotEmpty()
+    }
+
+    // On launch: bring back the last song (paused) and scan for new music.
+    LaunchedEffect(Unit) {
+        playback.restoreLastSong()
+        if (AppSettings.get(context).autoScan) libraryManager.autoScan()
     }
 
     // Close the full player when nothing is playing.
@@ -270,7 +277,7 @@ fun TrailMixApp() {
                 }
 
                 TrailMixScreen.SETTINGS -> {
-                    SettingScreen()
+                    SettingScreen(libraryManager = libraryManager)
                 }
             }
         }

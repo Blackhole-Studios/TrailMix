@@ -1,5 +1,9 @@
 package com.example.trailmix.screen
 
+import androidx.compose.ui.platform.LocalContext
+import com.example.trailmix.settings.AppSettings
+import com.example.trailmix.settings.SongSort
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -42,6 +46,26 @@ import com.example.trailmix.data.LibraryManager
 import com.example.trailmix.data.Song
 import com.example.trailmix.playback.LocalPlayback
 
+/** Songs tab order from Settings > Library. */
+private suspend fun sortSongs(
+    songs: List<Song>,
+    sort: SongSort,
+    stats: suspend () -> Map<String, com.example.trailmix.data.PlayStat>
+): List<Song> = when (sort) {
+    SongSort.TITLE -> songs.sortedBy { it.title.lowercase() }
+    SongSort.ARTIST -> songs.sortedWith(
+        compareBy<Song> { displayArtist(it).lowercase() }.thenBy { it.title.lowercase() }
+    )
+    // Database ids grow as songs are added.
+    SongSort.RECENT -> songs.sortedByDescending { it.id }
+    SongSort.MOST_PLAYED -> {
+        val counts = stats()
+        songs.sortedWith(
+            compareByDescending<Song> { counts[it.uri]?.count ?: 0 }.thenBy { it.title.lowercase() }
+        )
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.R)
 @Composable
 fun LibraryScreen(
@@ -56,9 +80,12 @@ fun LibraryScreen(
     }
 
     val playback = LocalPlayback.current
+    val settings = AppSettings.get(LocalContext.current)
 
     var tab by rememberSaveable {
-        mutableStateOf(CollectionTab.SONGS)
+        mutableStateOf(
+            CollectionTab.entries.firstOrNull { it.name == settings.defaultTab } ?: CollectionTab.SONGS
+        )
     }
 
     // Album or artist currently opened (by group name).
@@ -80,10 +107,11 @@ fun LibraryScreen(
 
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        songs = libraryManager
+    LaunchedEffect(libraryManager.libraryVersion, settings.sort) {
+        val library = libraryManager
             .getLibrary()
             .filter { it.show }
+        songs = sortSongs(library, settings.sort) { libraryManager.getPlayStats() }
         playlists = libraryManager.getPlaylists()
         loading = false
     }
@@ -424,13 +452,16 @@ internal fun LibrarySongRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        SongThumbnail(
-            song = song,
-            size = 46.dp
-        )
+        val showArt = AppSettings.get(LocalContext.current).listArtwork
+        if (showArt) {
+            SongThumbnail(
+                song = song,
+                size = 46.dp
+            )
+        }
 
         Column(
-            modifier = Modifier.padding(start = 12.dp)
+            modifier = Modifier.padding(start = if (showArt) 12.dp else 0.dp)
         ) {
 
             Text(

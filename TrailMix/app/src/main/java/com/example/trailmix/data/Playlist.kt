@@ -100,6 +100,12 @@ interface PlaylistDao {
         }
     }
 
+    @Query("DELETE FROM playlist_songs")
+    suspend fun deleteAllEntries()
+
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAllPlaylists()
+
     @Transaction
     suspend fun deletePlaylist(id: Long) {
         // Explicit, in case SQLite foreign-key enforcement is off.

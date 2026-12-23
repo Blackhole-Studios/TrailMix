@@ -1,5 +1,7 @@
 package com.example.trailmix.screen
 
+import com.example.trailmix.settings.AppSettings
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
@@ -38,7 +40,7 @@ import java.util.Calendar
 
 private const val ROW_LIMIT = 10
 private const val RECENT_LIMIT = 6
-private const val REDISCOVER_AFTER_MS = 14L * 24 * 60 * 60 * 1000
+private const val DAY_MS = 24L * 60 * 60 * 1000
 
 /** Everything Home shows, worked out once per visit. */
 private data class HomeData(
@@ -71,12 +73,15 @@ fun HomeScreen(
     var data by remember { mutableStateOf<HomeData?>(null) }
     var open by remember { mutableStateOf<HomeOpen?>(null) }
 
-    LaunchedEffect(Unit) {
+    val settings = remember { AppSettings.get(context) }
+
+    LaunchedEffect(libraryManager.libraryVersion, libraryManager.playlistsVersion) {
         val songs = libraryManager.getLibrary().filter { it.show && !it.missing }
         data = buildHome(
             songs = songs,
             playlists = libraryManager.getPlaylists(),
-            stats = libraryManager.getPlayStats()
+            stats = libraryManager.getPlayStats(),
+            rediscoverAfterMs = settings.rediscoverDays * DAY_MS
         )
     }
 
@@ -260,7 +265,8 @@ private val CARD_SIZE = 140.dp
 private fun buildHome(
     songs: List<Song>,
     playlists: List<PlaylistWithSongs>,
-    stats: Map<String, PlayStat>
+    stats: Map<String, PlayStat>,
+    rediscoverAfterMs: Long = 14 * DAY_MS
 ): HomeData {
     fun plays(song: Song) = stats[song.uri]?.count ?: 0
     fun plays(group: List<Song>) = group.sumOf(::plays)
@@ -297,11 +303,11 @@ private fun buildHome(
             .thenBy { it.playlist.name.lowercase() }
     )
 
-    // Never played, or not for two weeks; shuffled so it changes each visit.
+    // Never played, or not within the Rediscover window; shuffled so it changes each visit.
     val rediscover = songs
         .filter { song ->
             val last = stats[song.uri]?.lastPlayed
-            last == null || now - last > REDISCOVER_AFTER_MS
+            last == null || now - last > rediscoverAfterMs
         }
         .shuffled()
         .take(ROW_LIMIT)

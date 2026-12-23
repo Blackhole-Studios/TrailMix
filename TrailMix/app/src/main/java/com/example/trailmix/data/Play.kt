@@ -41,4 +41,10 @@ interface PlayDao {
 
     @Query("DELETE FROM plays")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM plays")
+    suspend fun getAll(): List<Play>
+
+    @androidx.room.Insert
+    suspend fun insertAll(plays: List<Play>)
 }
