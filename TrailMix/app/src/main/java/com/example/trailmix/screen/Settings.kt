@@ -19,14 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,15 +53,15 @@ import java.util.Locale
 /** A Settings page, listed on the main Settings screen. */
 private enum class SettingsPage(
     val title: String,
-    val description: String,
-    val icon: ImageVector
+    val description: String
 ) {
-    APPEARANCE("Appearance", "Theme, trim color and artwork", Icons.Rounded.Palette),
-    PLAYBACK("Playback", "Shuffle, repeat, gapless, crossfade, resume and sleep timer", Icons.Rounded.PlayCircle),
-    AUDIO("Audio", "Equalizer, volume levels and headphones", Icons.Rounded.Equalizer),
-    LIBRARY("Library", "Scanning, hidden files and folders, sorting", Icons.Rounded.LibraryMusic),
-    HOME("Home & stats", "Home layout and how listening is counted", Icons.Rounded.Home),
-    DATA("Data", "Back up, restore and clear storage", Icons.Rounded.Save)
+    STATS("Listening stats", "Top songs, artists and time listened"),
+    APPEARANCE("Appearance", "Theme, colors, artwork"),
+    PLAYBACK("Playback", "Shuffle, gapless, crossfade, sleep timer"),
+    AUDIO("Audio", "Equalizer, volume, headphones"),
+    LIBRARY("Library", "Scanning, folders, sorting"),
+    HOME("Home", "Layout and play counting"),
+    DATA("Data", "Backup, restore, storage")
 }
 
 @RequiresApi(Build.VERSION_CODES.R)
@@ -89,14 +82,17 @@ fun SettingScreen(libraryManager: LibraryManager) {
             ScreenTitle(title = "Settings")
             SettingsPage.entries.forEach { entry ->
                 PageRow(entry) { page = entry }
+                // Stats is about you; the rest is app settings.
+                if (entry == SettingsPage.STATS) RowDivider(Modifier.padding(vertical = 8.dp))
             }
             return@Column
         }
 
         PageHeader(open) { page = null }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column {
             when (open) {
+                SettingsPage.STATS -> ListeningStatsPage(libraryManager)
                 SettingsPage.APPEARANCE -> AppearancePage()
                 SettingsPage.PLAYBACK -> PlaybackPage()
                 SettingsPage.AUDIO -> AudioPage()
@@ -114,67 +110,65 @@ fun SettingScreen(libraryManager: LibraryManager) {
 private fun PageRow(page: SettingsPage, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 5.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = page.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 14.dp)
-        ) {
-            Text(text = page.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = page.description,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun PageHeader(page: SettingsPage, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.padding(start = 8.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(text = page.title, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = page.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(
                 text = page.description,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        )
     }
+}
+
+@Composable
+internal fun RowDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier.padding(horizontal = 20.dp),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    )
+}
+
+/** Plain top bar: back arrow and the page name. */
+@Composable
+private fun PageHeader(page: SettingsPage, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.padding(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+        }
+        Text(
+            text = page.title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+    }
+}
+
+/** Small label above a group of rows. */
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 2.dp)
+    )
 }
 
 // ---------- Building blocks ----------
@@ -245,6 +239,7 @@ private fun <T> Pills(options: List<T>, selected: T, label: (T) -> String, onSel
     }
 }
 
+/** Row showing the current value; tapping opens a list to pick from. */
 @Composable
 private fun <T> ChoiceSetting(
     title: String,
@@ -254,9 +249,43 @@ private fun <T> ChoiceSetting(
     label: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    SettingsCard {
-        SettingText(title, description)
-        Pills(options, selected, label, onSelect)
+    var picking by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { picking = true }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingText(title, description, Modifier.weight(1f))
+        Text(
+            text = label(selected),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+    }
+
+    ModalOverlay(value = if (picking) Unit else null, onDismiss = { picking = false }) {
+        Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(8.dp))
+        options.forEach { option ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onSelect(option); picking = false }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = option == selected,
+                    onClick = { onSelect(option); picking = false }
+                )
+                Text(text = label(option), fontSize = 15.sp)
+            }
+        }
     }
 }
 
@@ -269,16 +298,13 @@ private fun ConfirmButton(label: String, destructive: Boolean, onConfirm: () -> 
     }
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    OutlinedButton(
+    TextButton(
         onClick = {
             if (armed) { armed = false; onConfirm() } else armed = true
         },
-        shape = CircleShape,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(
-            brush = androidx.compose.ui.graphics.SolidColor(color.copy(alpha = 0.6f))
-        ),
-        modifier = Modifier.padding(top = 12.dp)
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        modifier = Modifier.padding(top = 2.dp)
     ) {
         Text(text = if (armed) "Tap again to confirm" else label, fontWeight = FontWeight.SemiBold)
     }
@@ -293,7 +319,7 @@ private fun AppearancePage() {
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     SettingsCard {
-        SettingText("Trim color", "Sets the color used for buttons, highlights and toggles.")
+        SettingText("Trim color", "Buttons, toggles and highlights.")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -313,7 +339,7 @@ private fun AppearancePage() {
 
     ChoiceSetting(
         title = "Theme",
-        description = "Light or dark, or follow the phone's setting.",
+        description = "Follows your phone unless you pick one.",
         options = ThemeMode.entries,
         selected = settings.theme,
         label = { it.label },
@@ -322,7 +348,7 @@ private fun AppearancePage() {
 
     ChoiceSetting(
         title = "Player background",
-        description = "Color of the mini player and full player: taken from the song's artwork, or always your trim color.",
+        description = "Use the song's artwork color, or your trim color.",
         options = PlayerColor.entries,
         selected = settings.player,
         label = { it.label },
@@ -331,7 +357,7 @@ private fun AppearancePage() {
 
     SwitchSetting(
         title = "Show artwork in lists",
-        description = "Song lists show cover art. Turn off for denser, faster lists.",
+        description = "Turn off for a denser list.",
         checked = settings.listArtwork,
         onChange = { settings.listArtwork = it }
     )
@@ -345,10 +371,11 @@ private fun PlaybackPage() {
     val playback = LocalPlayback.current
     var sleepPicker by remember { mutableStateOf(false) }
 
+    GroupLabel("Order")
     SwitchSetting(
         title = "Shuffle",
-        description = if (playback.shuffle) "Next picks a random song."
-        else "Next plays the album, playlist or list you started from, in order.",
+        description = if (playback.shuffle) "Pick a random song next."
+        else "Play in order from where you started.",
         checked = playback.shuffle,
         onChange = playback::updateShuffle
     )
@@ -356,9 +383,9 @@ private fun PlaybackPage() {
     ChoiceSetting(
         title = "Repeat",
         description = when (playback.repeat) {
-            RepeatMode.OFF -> "Stops at the end of the list (shuffle keeps going)."
-            RepeatMode.ALL -> "Starts the list over when it ends."
-            RepeatMode.ONE -> "Plays the current song again when it ends."
+            RepeatMode.OFF -> "Stop at the end of the list."
+            RepeatMode.ALL -> "Start the list over."
+            RepeatMode.ONE -> "Repeat the current song."
         },
         options = RepeatMode.entries,
         selected = playback.repeat,
@@ -366,9 +393,10 @@ private fun PlaybackPage() {
         onSelect = playback::updateRepeat
     )
 
+    GroupLabel("Transitions")
     SwitchSetting(
         title = "Gapless playback",
-        description = "Loads the next song early so albums flow with no pause between tracks.",
+        description = "No pause between tracks.",
         checked = settings.gapless,
         onChange = { settings.gapless = it }
     )
@@ -376,8 +404,8 @@ private fun PlaybackPage() {
     SettingsCard {
         SettingText(
             title = "Crossfade",
-            description = if (settings.crossfadeSeconds == 0) "Off. Songs start and end at full volume."
-            else "Fades each song out over its last ${settings.crossfadeSeconds} s and the next one in over its first ${settings.crossfadeSeconds} s."
+            description = if (settings.crossfadeSeconds == 0) "Off"
+            else "Fade songs out and in over ${settings.crossfadeSeconds} seconds."
         )
         Slider(
             value = settings.crossfadeSeconds.toFloat(),
@@ -395,14 +423,15 @@ private fun PlaybackPage() {
 
     SwitchSetting(
         title = "Skip silence",
-        description = "Cuts quiet stretches, like silence at the start and end of tracks.",
+        description = "Trim silence at the start and end of tracks.",
         checked = settings.skipSilence,
         onChange = { settings.skipSilence = it }
     )
 
+    GroupLabel("Other")
     SwitchSetting(
         title = "Resume where I left off",
-        description = "When you open the app, the last song is back in the player, paused where you stopped.",
+        description = "Open the app to the song you were on.",
         checked = settings.resumeLastSong,
         onChange = { settings.resumeLastSong = it }
     )
@@ -410,15 +439,13 @@ private fun PlaybackPage() {
     SettingsCard {
         SettingText(
             title = "Sleep timer",
-            description = sleepTimerStatus(playback.sleepEndsAt, playback.sleepAfterSong) +
-                    " Also in the full player (moon icon)."
+            description = sleepTimerStatus(playback.sleepEndsAt, playback.sleepAfterSong)
         )
-        OutlinedButton(
+        TextButton(
             onClick = { sleepPicker = true },
-            shape = CircleShape,
-            modifier = Modifier.padding(top = 12.dp)
+            contentPadding = PaddingValues(horizontal = 0.dp)
         ) {
-            Text("Set sleep timer", fontWeight = FontWeight.SemiBold)
+            Text("Set timer…", fontWeight = FontWeight.SemiBold)
         }
     }
 
@@ -436,8 +463,8 @@ private fun AudioPage() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingText(
                 title = "Equalizer",
-                description = if (equalizer.available) "Shape the sound with a preset or your own band levels."
-                else "This phone's equalizer isn't available right now. Play a song and try again.",
+                description = if (equalizer.available) "Use a preset or set your own levels."
+                else "Not available right now. Play a song and try again.",
                 modifier = Modifier.weight(1f)
             )
             Switch(
@@ -501,14 +528,14 @@ private fun AudioPage() {
 
     SwitchSetting(
         title = "Normalize volume",
-        description = "Turns down loud songs so tracks play at a similar level. Uses ReplayGain tags (MP3, FLAC, OGG); songs without them are unchanged.",
+        description = "Play songs at a similar volume. Needs ReplayGain tags.",
         checked = settings.normalizeVolume,
         onChange = { settings.normalizeVolume = it }
     )
 
     SwitchSetting(
         title = "Pause when headphones disconnect",
-        description = "Pauses when wired or Bluetooth headphones are unplugged, so music doesn't play out loud.",
+        description = "Stop playback when headphones are unplugged.",
         checked = settings.pauseOnDisconnect,
         onChange = { settings.pauseOnDisconnect = it }
     )
@@ -522,15 +549,15 @@ private fun LibraryPage(libraryManager: LibraryManager) {
     val settings = AppSettings.get(LocalContext.current)
 
     SwitchSetting(
-        title = "Scan for new music on launch",
-        description = "Adds new songs on the phone to your library each time the app opens, so you don't have to use the Database tab.",
+        title = "Scan on launch",
+        description = "Add new songs from your phone automatically.",
         checked = settings.autoScan,
         onChange = { settings.autoScan = it }
     )
 
     ChoiceSetting(
         title = "Ignore short files",
-        description = "Hides voice notes, ringtones and short clips from the library.",
+        description = "Hide voice notes, ringtones and short clips.",
         options = listOf(0, 30, 60),
         selected = settings.minDurationSeconds,
         label = { if (it == 0) "Off" else "Under $it s" },
@@ -550,7 +577,7 @@ private fun LibraryPage(libraryManager: LibraryManager) {
     SettingsCard {
         SettingText(
             title = "Folders",
-            description = "Choose which folders' songs appear in your library. Turned-off folders are hidden, not deleted."
+            description = "Choose which folders show up in your library."
         )
         val list = folders
         when {
@@ -599,7 +626,7 @@ private fun LibraryPage(libraryManager: LibraryManager) {
 
     ChoiceSetting(
         title = "Default Library tab",
-        description = "The tab Library opens on.",
+        description = "Where Library opens.",
         options = CollectionTab.entries,
         selected = CollectionTab.entries.firstOrNull { it.name == settings.defaultTab } ?: CollectionTab.SONGS,
         label = { it.label },
@@ -632,7 +659,7 @@ private fun HomePage(libraryManager: LibraryManager) {
     }
 
     SettingsCard {
-        SettingText("Home layout", "Choose which sections Home shows, and their order.")
+        SettingText("Layout", "Sections shown on Home, in order.")
         Spacer(modifier = Modifier.height(6.dp))
 
         homeLayout.forEachIndexed { index, setting ->
@@ -668,16 +695,17 @@ private fun HomePage(libraryManager: LibraryManager) {
         }
     }
 
+    GroupLabel("Stats")
     SwitchSetting(
         title = "Count plays",
-        description = "Keeps track of what you listen to, for Home's most played and recent sections. Turn off to listen without it counting.",
+        description = "Keep track of what you play. Used by Home and Listening stats.",
         checked = settings.countPlays,
         onChange = { settings.countPlays = it }
     )
 
     ChoiceSetting(
-        title = "Counts as a listen after",
-        description = "How long a song has to play before it counts (or half the song, if it's shorter).",
+        title = "Count a play after",
+        description = "Or half the song, if it's shorter.",
         options = listOf(10, 30, 60),
         selected = settings.listenSeconds,
         label = { "$it s" },
@@ -686,7 +714,7 @@ private fun HomePage(libraryManager: LibraryManager) {
 
     ChoiceSetting(
         title = "Rediscover window",
-        description = "Home's Rediscover section shows songs you haven't played in this long.",
+        description = "Songs you haven't played in this long.",
         options = listOf(7, 14, 30, 60),
         selected = settings.rediscoverDays,
         label = { "$it days" },
@@ -697,8 +725,8 @@ private fun HomePage(libraryManager: LibraryManager) {
     SettingsCard {
         SettingText(
             title = "Clear listening history",
-            description = if (cleared) "Cleared. Home's stats start over."
-            else "Deletes every play count. Home's most played, recent and top sections start over."
+            description = if (cleared) "Cleared."
+            else "Delete all play counts."
         )
         ConfirmButton(label = "Clear history", destructive = true) {
             scope.launch {
@@ -750,26 +778,25 @@ private fun DataPage(libraryManager: LibraryManager) {
     SettingsCard {
         SettingText(
             title = "Back up",
-            description = "Saves your playlists, play history and settings to a file you choose, e.g. in Downloads or Drive."
+            description = "Save playlists, plays and settings to a file."
         )
-        OutlinedButton(
+        TextButton(
             onClick = {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 exportLauncher.launch("trailmix-backup-$date.json")
             },
-            shape = CircleShape,
-            modifier = Modifier.padding(top = 12.dp)
+            contentPadding = PaddingValues(horizontal = 0.dp)
         ) {
-            Text("Back up", fontWeight = FontWeight.SemiBold)
+            Text("Back up…", fontWeight = FontWeight.SemiBold)
         }
     }
 
     SettingsCard {
         SettingText(
             title = "Restore",
-            description = "Replaces your playlists, play history and settings with a backup's. Songs are matched by file, or by title and artist on a new phone."
+            description = "Replace them with the ones in a backup."
         )
-        ConfirmButton(label = "Choose backup file", destructive = false) {
+        ConfirmButton(label = "Restore from file…", destructive = false) {
             importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
         }
     }
@@ -786,7 +813,7 @@ private fun DataPage(libraryManager: LibraryManager) {
     SettingsCard {
         SettingText(
             title = "Clear TrailMix storage",
-            description = "Removes every song and play count from the TrailMix database. Your music files are not touched."
+            description = "Remove all songs and play counts from TrailMix. Your files stay."
         )
         ConfirmButton(label = "Clear storage", destructive = true) {
             scope.launch {
@@ -803,11 +830,8 @@ private fun SettingsCard(
 ) {
     Column(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(16.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         content = content
     )
 }

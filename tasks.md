@@ -499,6 +499,19 @@ decision.
 -   [x] On the phone: installed; the user confirmed the Settings pages
     and options work on the device.
 
+### Step 7n. Plainer Settings and Listening stats (user request) [x]
+
+-   [x] Settings restyled to look like a normal app: plain rows with
+    dividers instead of rounded cards and icon bubbles, a slim back-arrow
+    top bar, choices shown as the current value that opens a radio list,
+    text buttons, small group labels, and shorter, plainer descriptions.
+-   [x] Listening stats page (top of Settings): Last 4 weeks / 6 months /
+    All time; minutes listened (each counted play adds the song's
+    length), plays, songs, artists; top 5 artists, top 10 songs (tap to
+    play), top 5 albums; plays by hour of day with the busiest hour.
+-   [x] On the phone: installed; the user confirmed the new Settings
+    look and the Listening stats page work on the device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation

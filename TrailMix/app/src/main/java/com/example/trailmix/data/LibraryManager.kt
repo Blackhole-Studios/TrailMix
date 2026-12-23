@@ -236,6 +236,12 @@ class LibraryManager(
     suspend fun scanSongUris(): Set<String> =
         dao.getAll().filter { it.show }.map { it.uri }.toSet()
 
+    /** Every recorded play, for Listening stats. */
+    suspend fun getPlays(): List<Play> = playDao.getAll()
+
+    /** Every song in the database, including hidden ones. */
+    suspend fun allSongs(): List<Song> = dao.getAll()
+
     /** Play count and last-played time per song URI. */
     suspend fun getPlayStats(): Map<String, PlayStat> =
         playDao.getStats().associateBy { it.songUri }
