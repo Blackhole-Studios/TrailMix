@@ -113,7 +113,7 @@ fun LibraryScreen(
                 group = openGroup,
                 circular = tab == CollectionTab.ARTISTS,
                 onBack = { openGroupName = null },
-                onPlay = { song -> playback.play(song, songs) }
+                onPlay = { song -> playback.play(song, songs, inOrder = openGroup.songs) }
             )
             return@Column
         }

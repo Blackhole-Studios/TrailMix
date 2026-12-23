@@ -26,8 +26,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * App-wide player. Queue policy for now: the tapped song plays, then
- * every "next" (button or end of song) is a random song from the library.
+ * App-wide player. With [shuffle] on (the default), the tapped song plays,
+ * then every "next" (button or end of song) is a random song from the pool.
+ * With shuffle off, "next" follows the list the song was tapped in, and
+ * [repeat] decides what happens at its end (or repeats one song).
  * "Previous" restarts the song if more than [RESTART_THRESHOLD_MS] in,
  * otherwise goes back through the songs already played. After going back,
  * "next" retraces the same songs forward before picking new random ones.
@@ -53,6 +55,13 @@ class PlaybackController private constructor(context: Context) {
         private set
 
     var isPlaying by mutableStateOf(false)
+        private set
+
+    /** Random "next" from the pool; off plays the tapped list in order. */
+    var shuffle by mutableStateOf(PlaybackSettings.shuffle(appContext))
+        private set
+
+    var repeat by mutableStateOf(PlaybackSettings.repeat(appContext))
         private set
 
     private val player: ExoPlayer =
@@ -101,6 +110,9 @@ class PlaybackController private constructor(context: Context) {
     /** Songs "next" can pick from. */
     private var pool: List<Song> = emptyList()
 
+    /** The list the song was tapped in, played in order when shuffle is off. */
+    private var order: List<Song> = emptyList()
+
     /** Songs played before [current], most recent last. */
     private val history = ArrayDeque<Song>()
 
@@ -120,7 +132,7 @@ class PlaybackController private constructor(context: Context) {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_READY -> consecutiveErrors = 0
-                    Player.STATE_ENDED -> next()
+                    Player.STATE_ENDED -> next(fromSongEnd = true)
                 }
             }
 
@@ -135,9 +147,13 @@ class PlaybackController private constructor(context: Context) {
         })
     }
 
-    /** Plays [song] now; [library] becomes the pool for random "next". */
-    fun play(song: Song, library: List<Song>) {
+    /**
+     * Plays [song] now. [library] is the pool for random "next"; [inOrder]
+     * is the list played in order when shuffle is off (defaults to [library]).
+     */
+    fun play(song: Song, library: List<Song>, inOrder: List<Song> = library) {
         pool = library.filter { it.show && !it.missing }
+        order = inOrder.filter { it.show && !it.missing }
         current?.let { pushHistory(it) }
         // A new choice replaces the path we had stepped back along.
         forward.clear()
@@ -159,8 +175,24 @@ class PlaybackController private constructor(context: Context) {
         }
     }
 
-    fun next() {
+    fun updateShuffle(on: Boolean) {
+        shuffle = on
+        PlaybackSettings.save(appContext, shuffle, repeat)
+    }
+
+    fun updateRepeat(mode: RepeatMode) {
+        repeat = mode
+        PlaybackSettings.save(appContext, shuffle, repeat)
+    }
+
+    /** Skips ahead; [fromSongEnd] when the current song finished by itself. */
+    fun next(fromSongEnd: Boolean = false) {
         val playing = current
+
+        if (fromSongEnd && repeat == RepeatMode.ONE && playing != null) {
+            start(playing)
+            return
+        }
 
         // Retrace songs we went back from before picking a new random one.
         if (forward.isNotEmpty()) {
@@ -171,6 +203,11 @@ class PlaybackController private constructor(context: Context) {
 
         val candidates = pool.filter { it.uri != playing?.uri }
 
+        if (!shuffle && playing != null) {
+            nextInOrder(playing, fromSongEnd)
+            return
+        }
+
         if (candidates.isEmpty()) {
             // Only one song in the library: start it over.
             if (playing != null) start(playing)
@@ -179,6 +216,37 @@ class PlaybackController private constructor(context: Context) {
 
         playing?.let { pushHistory(it) }
         start(candidates.random())
+    }
+
+    /**
+     * Shuffle off: the song after [playing] in [order]. Past the end it wraps
+     * with repeat all; otherwise a finished list stops, and the next button
+     * goes back to the first song, paused.
+     */
+    private fun nextInOrder(playing: Song, fromSongEnd: Boolean) {
+        val index = order.indexOfFirst { it.uri == playing.uri }
+        val following = order.getOrNull(index + 1)
+
+        when {
+            following != null -> {
+                pushHistory(playing)
+                start(following)
+            }
+
+            order.isEmpty() -> start(playing)
+
+            repeat == RepeatMode.ALL -> {
+                pushHistory(playing)
+                start(order.first())
+            }
+
+            fromSongEnd -> Unit // End of the list: stay stopped.
+
+            else -> {
+                pushHistory(playing)
+                start(order.first(), autoplay = false)
+            }
+        }
     }
 
     fun previous() {
@@ -213,12 +281,12 @@ class PlaybackController private constructor(context: Context) {
         return (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
     }
 
-    private fun start(song: Song) {
+    private fun start(song: Song, autoplay: Boolean = true) {
         current = song
         val item = mediaItemFor(song)
         player.setMediaItem(item)
         player.prepare()
-        player.play()
+        if (autoplay) player.play() else player.pause()
         countListen(song)
 
         if (item.mediaMetadata.artworkUri == null) {

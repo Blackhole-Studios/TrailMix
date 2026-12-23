@@ -453,6 +453,21 @@ decision.
     fix. The user confirmed the player page, slider, back/forward,
     notification and playlist picker work on the device.
 
+### Step 7l. Shuffle and repeat settings (user request) [x]
+
+-   [x] Settings > Playback: a Shuffle switch (on by default, which is
+    the old behavior: next is a random song) and Repeat Off / All / One.
+    Stored in `trailmix_settings` as `shuffle` and `repeat`.
+-   [x] Shuffle off: next plays the list the song was started from, in
+    order (album, artist, playlist, Songs list, search results). At the
+    end, repeat All starts the list over; Off stops when the last song
+    ends, and pressing next there goes back to the first song, paused.
+-   [x] Repeat One plays the current song again when it ends; the next
+    button still skips. Back/forward history works as before.
+-   [x] On the phone: installed and launched; the user confirmed the
+    Settings card, in-order playback and the repeat modes work on the
+    device.
+
 ## Phase 4: Playback
 
 ### Step 8. Audit the current Media3 implementation

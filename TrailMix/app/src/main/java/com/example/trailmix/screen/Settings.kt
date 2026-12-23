@@ -1,5 +1,11 @@
 package com.example.trailmix.screen
 
+import com.example.trailmix.playback.LocalPlayback
+import com.example.trailmix.playback.RepeatMode
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +93,13 @@ fun SettingScreen() {
                 }
             }
         }
+
+        SectionHeader(
+            title = "Playback",
+            modifier = Modifier.padding(top = 12.dp)
+        )
+
+        PlaybackCard()
 
         SectionHeader(
             title = "Home",
@@ -179,6 +192,79 @@ fun SettingScreen() {
                     text = "Clear storage",
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+    }
+}
+
+/** Shuffle switch and repeat choice; changes apply right away. */
+@Composable
+private fun PlaybackCard() {
+    val playback = LocalPlayback.current
+
+    SettingsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Shuffle",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = if (playback.shuffle)
+                        "Next picks a random song."
+                    else
+                        "Next plays the album, playlist or list you started from, in order.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Switch(
+                checked = playback.shuffle,
+                onCheckedChange = playback::updateShuffle,
+                modifier = Modifier.padding(start = 12.dp)
+            )
+        }
+
+        Text(
+            text = "Repeat",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(top = 18.dp)
+        )
+        Text(
+            text = when (playback.repeat) {
+                RepeatMode.OFF -> "Stops at the end of the list (shuffle keeps going)."
+                RepeatMode.ALL -> "Starts the list over when it ends."
+                RepeatMode.ONE -> "Plays the current song again when it ends."
+            },
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RepeatMode.entries.forEach { mode ->
+                val selected = playback.repeat == mode
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                        .clickable { playback.updateRepeat(mode) }
+                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = mode.label,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }
